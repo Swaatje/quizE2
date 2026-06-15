@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Security puzzelbord</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f3; color: #1a1a1a; min-height: 100vh; }
+  header { background: #1a2740; color: #fff; padding: 2rem 1.5rem 1.5rem; text-align: center; }
+  header h1 { font-size: 26px; font-weight: 600; margin-bottom: 4px; }
+  header p { font-size: 14px; color: #a0b0c8; }
+  .scorebar { background: #fff; border-bottom: 1px solid #e5e5e3; padding: 1rem 1.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .score-block { display: flex; flex-direction: column; }
+  .score-num { font-size: 22px; font-weight: 600; color: #1a2740; }
+  .score-label { font-size: 12px; color: #888; }
+  .progress-wrap { flex: 1; min-width: 120px; }
+  .progress-bar { height: 6px; background: #e5e5e3; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #1D9E75; border-radius: 3px; transition: width 0.4s; }
+  .done-label { font-size: 13px; color: #888; white-space: nowrap; }
+  .legend { display: flex; gap: 1rem; padding: 1rem 1.5rem 0; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #555; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-easy { background: #1D9E75; } .dot-medium { background: #BA7517; } .dot-hard { background: #A32D2D; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 1rem 1.5rem 2rem; }
+  .card { background: #fff; border: 1px solid #e5e5e3; border-radius: 12px; padding: 1rem 1.1rem; cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; position: relative; }
+  .card:hover { border-color: #bbb; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+  .card.done { opacity: 0.55; pointer-events: none; }
+  .card-check { position: absolute; top: 10px; right: 12px; font-size: 18px; color: #1D9E75; display: none; }
+  .card.done .card-check { display: block; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; display: inline-block; margin-bottom: 8px; }
+  .badge-easy { background: #E1F5EE; color: #0F6E56; } .badge-medium { background: #FAEEDA; color: #854F0B; } .badge-hard { background: #FCEBEB; color: #A32D2D; }
+  .card-type { font-size: 11px; color: #aaa; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .card-title { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 4px; }
+  .card-pts { font-size: 12px; color: #888; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(20,30,50,0.5); z-index: 50; align-items: center; justify-content: center; padding: 1rem; }
+  .overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 16px; padding: 1.75rem; max-width: 540px; width: 100%; max-height: 92vh; overflow-y: auto; }
+  .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+  .modal-meta { display: flex; flex-direction: column; gap: 4px; }
+  .modal-type-label { font-size: 11px; color: #aaa; text-transform: uppercase; letter-spacing: 0.05em; }
+  .btn-x { background: none; border: none; cursor: pointer; font-size: 20px; color: #aaa; padding: 0; line-height: 1; }
+  .btn-x:hover { color: #333; }
+  .modal-q { font-size: 16px; font-weight: 600; color: #1a1a1a; margin-bottom: 1rem; line-height: 1.5; }
+  .scenario { background: #f5f5f3; border-left: 3px solid #d0d0cc; border-radius: 0 8px 8px 0; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 14px; color: #555; line-height: 1.65; white-space: pre-wrap; }
+  .opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1rem; }
+  .opt { background: #fff; border: 1px solid #e0e0dc; border-radius: 8px; padding: 0.75rem 1rem; cursor: pointer; font-size: 14px; color: #1a1a1a; text-align: left; transition: border-color 0.12s, background 0.12s; line-height: 1.45; }
+  .opt:hover:not(:disabled) { border-color: #bbb; background: #fafaf8; }
+  .opt.correct { border-color: #1D9E75; background: #E1F5EE; color: #085041; font-weight: 600; }
+  .opt.wrong { border-color: #A32D2D; background: #FCEBEB; color: #501313; }
+  .opt:disabled { cursor: default; }
+  .feedback { font-size: 14px; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; line-height: 1.6; display: none; }
+  .feedback.show { display: block; }
+  .feedback.correct { background: #E1F5EE; color: #085041; }
+  .feedback.wrong { background: #FCEBEB; color: #501313; }
+  .modal-footer { display: flex; justify-content: space-between; align-items: center; }
+  .pts-label { font-size: 14px; color: #555; font-weight: 500; }
+  .btn-close { background: #1a2740; color: #fff; border: none; border-radius: 8px; padding: 9px 20px; cursor: pointer; font-size: 14px; font-weight: 500; }
+  .btn-close:hover { background: #243450; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Security puzzelbord</h1>
+  <p>E2 &mdash; Kies een puzzel en beantwoord de vraag</p>
+</header>
+<div class="scorebar">
+  <div class="score-block">
+    <span class="score-num" id="score-display">0 / 0</span>
+    <span class="score-label">punten behaald</span>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+  </div>
+  <span class="done-label" id="done-label">0 van 9 gedaan</span>
+</div>
+<div class="legend">
+  <div class="legend-item"><div class="dot dot-easy"></div> Makkelijk (1 pt)</div>
+  <div class="legend-item"><div class="dot dot-medium"></div> Middel (2 pt)</div>
+  <div class="legend-item"><div class="dot dot-hard"></div> Moeilijk (3 pt)</div>
+</div>
+<div class="grid" id="grid"></div>
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-meta">
+        <span id="m-badge"></span>
+        <span class="modal-type-label" id="m-type"></span>
+      </div>
+      <button class="btn-x" id="btn-x" aria-label="Sluiten">&#10005;</button>
+    </div>
+    <div class="modal-q" id="m-q"></div>
+    <div class="scenario" id="m-scenario" style="display:none"></div>
+    <div class="opts" id="m-opts"></div>
+    <div class="feedback" id="m-feedback"></div>
+    <div class="modal-footer">
+      <span class="pts-label" id="m-pts"></span>
+      <button class="btn-close" id="btn-close">Sluiten</button>
+    </div>
+  </div>
+</div>
+<script>
+const puzzles = [
+  { id:0, level:"makkelijk", pts:1, type:"meerkeuze", title:"De CIA-driehoek", q:"Welke drie eigenschappen vormen samen de basis van digitale veiligheid?", opts:["Snelheid, veiligheid en gebruiksgemak","Vertrouwelijkheid, integriteit en beschikbaarheid","Privacy, anonimiteit en encryptie","Authenticatie, autorisatie en accounting"], correct:1, feedback:"De CIA-driehoek staat voor Confidentiality (vertrouwelijkheid), Integrity (integriteit) en Availability (beschikbaarheid). Dit zijn de drie pijlers van informatiebeveiliging." },
+  { id:1, level:"makkelijk", pts:1, type:"meerkeuze", title:"Wat is malware?", q:"Wat is de juiste omschrijving van malware?", opts:["Software die per ongeluk fouten bevat","Kwaadaardige software die schade aanricht of gegevens steelt","Een zwakke plek in een netwerk","Een aanval via e-mail"], correct:1, feedback:"Malware is een verzamelnaam voor alle kwaadaardige software, zoals virussen, ransomware, spyware en trojans." },
+  { id:2, level:"makkelijk", pts:1, type:"meerkeuze", title:"Symmetrische encryptie", q:"Wat is kenmerkend voor symmetrische encryptie?", opts:["Verzender en ontvanger gebruiken dezelfde sleutel","Iedereen kan versleutelen, alleen de ontvanger kan ontsleutelen","Er is helemaal geen sleutel nodig","De sleutel is altijd 256 tekens lang"], correct:0, feedback:"Bij symmetrische encryptie gebruiken beide partijen dezelfde geheime sleutel. Het nadeel is dat je die sleutel veilig moet uitwisselen." },
+  { id:3, level:"middel", pts:2, type:"scenario", title:"Phishing in de praktijk", scenario:"Lena ontvangt een e-mail van 'haar bank'. De mail vraagt haar dringend op een link te klikken en haar inloggegevens te bevestigen, anders wordt haar rekening geblokkeerd.", q:"Welke aanvalstechniek wordt hier gebruikt en wat is het slimste wat Lena kan doen?", opts:["SQL-injectie — Lena moet haar wachtwoord snel wijzigen.","Phishing — Lena moet niet klikken en de mail melden bij haar bank.","Ransomware — Lena moet de bijlage openen om te controleren.","DDoS-aanval — Lena moet haar router herstarten."], correct:1, feedback:"Dit is een klassieke phishingaanval waarbij aanvallers zich voordoen als een betrouwbare partij. Nooit klikken op zulke links — altijd rechtstreeks naar de website van de bank gaan." },
+  { id:4, level:"middel", pts:2, type:"scenario", title:"Zwakke plek bij gebruikers", scenario:"Een bedrijf investeert fors in firewalls en antivirussoftware. Toch worden er regelmatig wachtwoorden gestolen. Medewerkers gebruiken overal hetzelfde wachtwoord: 'welkom123'.", q:"Welke zwakheid speelt hier de grootste rol?", opts:["Een zwakheid in de architectuur van het netwerk.","Een zwakheid in de communicatie tussen systemen.","Een zwakheid bij gebruikers door slechte wachtwoordkeuze.","Een zero-day exploit in de antivirussoftware."], correct:2, feedback:"De technische beveiliging kan nog zo goed zijn — als gebruikers zwakke of hergebruikte wachtwoorden kiezen, blijft er een groot risico. Dit heet de 'menselijke factor' in security." },
+  { id:5, level:"middel", pts:2, type:"meerkeuze", title:"Ethisch hacken", q:"Wat onderscheidt een ethisch hacker van een criminele hacker?", opts:["Een ethisch hacker gebruikt betere tools.","Een ethisch hacker heeft toestemming van de eigenaar van het systeem.","Een ethisch hacker werkt altijd voor de overheid.","Een ethisch hacker laat geen sporen achter."], correct:1, feedback:"Ethisch hackers (ook wel 'white hat hackers') doen hetzelfde als kwaadwillende hackers, maar hebben expliciete toestemming. Ze helpen organisaties kwetsbaarheden te vinden vóór de echte aanvallers." },
+  { id:6, level:"moeilijk", pts:3, type:"scenario", title:"Asymmetrische encryptie", scenario:"Yara wil een versleuteld bericht sturen naar Daan. Ze wil zeker weten dat alleen Daan het kan lezen. Ze gebruikt asymmetrische encryptie.", q:"Met welke sleutel versleutelt Yara het bericht, en waarom?", opts:["Met haar eigen privésleutel, zodat Daan haar identiteit kan verifiëren.","Met de publieke sleutel van Daan, zodat alleen hij het kan ontsleutelen met zijn privésleutel.","Met een gedeelde geheime sleutel die ze via WhatsApp hebben uitgewisseld.","Met haar eigen publieke sleutel, zodat iedereen het bericht kan lezen."], correct:1, feedback:"Bij asymmetrische encryptie versleutel je met de publieke sleutel van de ontvanger. Alleen de bijbehorende privésleutel (die de ontvanger geheim houdt) kan het bericht ontsleutelen." },
+  { id:7, level:"moeilijk", pts:3, type:"scenario", title:"Preventie of repressie?", scenario:"Een schoolnetwerk heeft last gehad van een ransomware-aanval. Alle bestanden zijn versleuteld. Na herstel bespreken ze welke maatregelen ze nemen:\n• Dagelijkse back-ups op een offline locatie\n• Een betere firewall\n• Detectiesoftware die verdacht gedrag signaleert\n• Losgeld betaald hebben om bestanden terug te krijgen", q:"Welke maatregel is een voorbeeld van repressie (herstel na een aanval)?", opts:["De betere firewall installeren.","Detectiesoftware installeren.","Dagelijkse back-ups maken.","Het losgeld betaald hebben om bestanden te herstellen."], correct:3, feedback:"Repressie gaat over herstellen nadat een aanval heeft plaatsgevonden. Losgeld betalen is herstel, al is het geen aanbevolen maatregel. Back-ups zijn preventief, detectie is detectie, en een firewall is preventie." },
+  { id:8, level:"moeilijk", pts:3, type:"meerkeuze", title:"Computervredebreuk", q:"Wanneer is er sprake van computervredebreuk volgens de wet?", opts:["Als je een systeem gebruikt dat je ook voor werk mag gebruiken, maar buiten werktijd.","Als je zonder toestemming binnendringt in een computersysteem.","Als je een virus per ongeluk doorstuurt via e-mail.","Als je iemands wachtwoord raadt na meerdere pogingen."], correct:1, feedback:"Computervredebreuk is het opzettelijk en zonder toestemming binnendringen in een computersysteem. Dit is strafbaar in Nederland onder artikel 138ab van het Wetboek van Strafrecht." }
+];
+const badgeClass = { makkelijk:"badge-easy", middel:"badge-medium", moeilijk:"badge-hard" };
+let score=0, doneCount=0;
+const maxScore = puzzles.reduce((s,p)=>s+p.pts,0);
+const answered = {};
+function renderGrid() {
+  const grid = document.getElementById("grid"); grid.innerHTML="";
+  puzzles.forEach(p => {
+    const card = document.createElement("div");
+    card.className = "card"+(answered[p.id]!==undefined?" done":"");
+    card.innerHTML = `<span class="card-check">&#10003;</span><span class="badge ${badgeClass[p.level]}">${p.level}</span><div class="card-type">${p.type}</div><div class="card-title">${p.title}</div><div class="card-pts">${p.pts} punt${p.pts>1?"en":""}</div>`;
+    card.addEventListener("click",()=>openPuzzle(p));
+    grid.appendChild(card);
+  });
+}
+function updateScore() {
+  document.getElementById("score-display").textContent=score+" / "+maxScore;
+  document.getElementById("progress").style.width=Math.round((score/maxScore)*100)+"%";
+  document.getElementById("done-label").textContent=doneCount+" van "+puzzles.length+" gedaan";
+}
+function openPuzzle(p) {
+  const done=answered[p.id]!==undefined;
+  document.getElementById("m-badge").innerHTML=`<span class="badge ${badgeClass[p.level]}">${p.level} — ${p.pts} punt${p.pts>1?"en":""}</span>`;
+  document.getElementById("m-type").textContent=p.type;
+  document.getElementById("m-q").textContent=p.q;
+  const sc=document.getElementById("m-scenario");
+  if(p.scenario){sc.style.display="block";sc.textContent=p.scenario;}else{sc.style.display="none";}
+  const optsDiv=document.getElementById("m-opts"); optsDiv.innerHTML="";
+  p.opts.forEach((o,i)=>{
+    const btn=document.createElement("button"); btn.className="opt"; btn.textContent=o;
+    if(done){btn.disabled=true;if(i===p.correct)btn.classList.add("correct");else if(i===answered[p.id]&&answered[p.id]!==p.correct)btn.classList.add("wrong");}
+    else{btn.addEventListener("click",()=>answer(p,i));}
+    optsDiv.appendChild(btn);
+  });
+  const fb=document.getElementById("m-feedback"),ptsEl=document.getElementById("m-pts");
+  if(done){fb.className="feedback show "+(answered[p.id]===p.correct?"correct":"wrong");fb.textContent=p.feedback;ptsEl.textContent=answered[p.id]===p.correct?"+"+p.pts+" punt"+(p.pts>1?"en":"")+" behaald":"Geen punten";}
+  else{fb.className="feedback";fb.textContent="";ptsEl.textContent="";}
+  document.getElementById("overlay").classList.add("open");
+}
+function answer(p,chosen) {
+  if(answered[p.id]!==undefined)return;
+  answered[p.id]=chosen; doneCount++;
+  document.querySelectorAll(".opt").forEach((btn,i)=>{btn.disabled=true;if(i===p.correct)btn.classList.add("correct");else if(i===chosen&&chosen!==p.correct)btn.classList.add("wrong");});
+  if(chosen===p.correct)score+=p.pts;
+  const fb=document.getElementById("m-feedback");
+  fb.className="feedback show "+(chosen===p.correct?"correct":"wrong"); fb.textContent=p.feedback;
+  document.getElementById("m-pts").textContent=chosen===p.correct?"+"+p.pts+" punt"+(p.pts>1?"en":"")+" behaald":"Geen punten";
+  updateScore(); renderGrid();
+}
+function closeModal(){document.getElementById("overlay").classList.remove("open");}
+document.getElementById("btn-close").addEventListener("click",closeModal);
+document.getElementById("btn-x").addEventListener("click",closeModal);
+document.getElementById("overlay").addEventListener("click",e=>{if(e.target===document.getElementById("overlay"))closeModal();});
+renderGrid(); updateScore();
+</script>
+</body>
+</html>
